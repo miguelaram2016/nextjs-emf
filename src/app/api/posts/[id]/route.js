@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hasAdminSession } from '@/lib/admin-auth';
-import { getBlogConfig, isValidPostSlug } from '@/lib/blog-supabase.mjs';
+import { getBlogConfig, isValidPostSlug, validateBlogPost } from '@/lib/blog-supabase.mjs';
 
 export const dynamic = 'force-dynamic';
 
