@@ -9,6 +9,7 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'scripts/smoke-admin.mjs'
+      - 'scripts/smoke-blog-crud.mjs'
       - 'package*.json'
       - '.github/workflows/elmar-pr-checks.yml'
 
@@ -38,3 +39,5 @@ jobs:
         run: npm run build
       - name: Exercise server-side admin routes (synthetic credentials)
         run: node scripts/smoke-admin.mjs
+      - name: Synthetic HTTPS-backed blog CRUD integration test
+        run: node scripts/smoke-blog-crud.mjs
