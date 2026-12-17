@@ -1,7 +1,6 @@
 "use client"
 import { useState } from 'react';
 import { Box, Button, CircularProgress, Alert } from '@mui/material';
-import emailjs from "@emailjs/browser";
 import './styles/ContactForm.css';
 
 const ContactForm = () => {
@@ -26,42 +25,18 @@ const ContactForm = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Debug log env vars
-    console.log('EmailJS Service ID:', process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID);
-    console.log('EmailJS Template ID:', process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID);
-    console.log('EmailJS Public Key:', process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY ? 'set' : 'MISSING');
-    
-    // Validate form
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-      // For testing - allow submission even with empty fields
-      console.log('Form validation: allowing test submission');
-    }
-
+    if (loading || !form.name.trim() || !form.email.trim() || !form.message.trim()) return;
     setLoading(true);
     setStatus(null);
-
-    // Create timeout promise
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Request timed out')), 10000)
-    );
-
-    // EmailJS promise
-    const emailPromise = emailjs.send(
-      'service_is73und',
-      'template_fg06e44',
-      {
-        from_name: form.name || 'Test User',
-        to_name: "Miguel Ramirez",
-        from_email: form.email || 'test@test.com',
-        to_email: "mramirez@elmarfitness.com",
-        message: (form.message || 'Test message') + " /n " + (form.email || 'test@test.com'),
-      },
-      'ty1KsE0WLO3qwvsZy'
-    );
-
     try {
-      await Promise.race([emailPromise, timeoutPromise]);
-      
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error('Submission failed');
+
       // Success
       setLoading(false);
       setStatus('success');
@@ -111,6 +86,8 @@ const ContactForm = () => {
         <input
           type="text"
           name="name"
+          required
+          maxLength={120}
           placeholder="Name"
           value={form.name}
           onChange={handleChange}
@@ -118,12 +95,16 @@ const ContactForm = () => {
         <input
           type="email"
           name="email"
+          required
+          maxLength={254}
           placeholder="Email"
           value={form.email}
           onChange={handleChange}
         />
         <textarea
           name="message"
+          required
+          maxLength={5000}
           placeholder="Message"
           value={form.message}
           onChange={handleChange}
