@@ -17,7 +17,7 @@ export async function redisConfigured() {
   return Boolean(config());
 }
 
-async function commands(items) {
+export async function commands(items) {
   const cfg = config();
   if (!cfg) throw new Error('Security storage not configured');
   const res = await fetch(cfg.url + '/pipeline', {
