@@ -18,7 +18,7 @@ export default function AdminPage(){
   const [search,setSearch]=useState(''),[post,setPost]=useState(null),[editing,setEditing]=useState(false),[preview,setPreview]=useState(false),[notice,setNotice]=useState('');
   useEffect(()=>{
     const url=new URL(window.location.href);setTab(url.searchParams.get('tab')==='content'?'content':'security');
-    api('/api/admin/session').then(data=>{setAuth(data.authenticated);if(!data.configured)setError('Admin password is not configured or is shorter than 20 characters.');}).catch(()=>{setAuth(false);setError('Could not verify admin session.');});
+    api('/api/admin/session').then(data=>{setAuth(data.authenticated);if(!data.configured)setError('Admin password is not configured or is shorter than 12 characters.');}).catch(()=>{setAuth(false);setError('Could not verify admin session.');});
   },[]);
   async function refresh(){
     setLoading(true);setStorageError('');
