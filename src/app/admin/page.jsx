@@ -129,6 +129,7 @@ export default function AdminPage() {
               Login
             </button>
           </form>
+          <Link href="/admin/security" className="block text-center text-blue-300 mt-4 hover:text-white">Contact security dashboard</Link>
           <Link href="/" className="block text-center text-gray-400 mt-4 hover:text-white">
             ← Back to Home
           </Link>
@@ -152,6 +153,7 @@ export default function AdminPage() {
         </div>
 
         {/* Actions */}
+        <Link href="/admin/security" className="inline-block text-blue-300 mb-4 hover:text-white">Contact security dashboard</Link>
         <div className="flex gap-4 mb-8">
           <Link 
             href="/admin/editor" 
