@@ -1,234 +1,55 @@
 'use client';
-
-import { useState, useEffect } from 'react';
+import { useEffect,useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
-// Password from env var - MUST be set in Vercel project settings
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || '';
-
-export default function AdminPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [deleting, setDeleting] = useState(null);
-
-  const router = useRouter();
-
-  // Check auth on mount
-  useEffect(() => {
-    const auth = localStorage.getItem('elmar_admin_auth');
-    if (auth === 'true') {
-      setIsAuthenticated(true);
-      fetchPosts();
-    }
-  }, []);
-
-  const fetchPosts = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch('/api/posts');
-      if (response.ok) {
-        const data = await response.json();
-        // Show ALL posts from Supabase
-        setPosts(data);
-        
-        // Also sync to localStorage as backup
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('elmar_blog_posts', JSON.stringify(data));
-        }
-      }
-    } catch (err) {
-      console.error('Error fetching posts:', err);
-      // Fallback to localStorage
-      const stored = localStorage.getItem('elmar_blog_posts');
-      if (stored) {
-        try {
-          setPosts(JSON.parse(stored));
-        } catch (e) {
-          console.error('Error parsing localStorage:', e);
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogin = (e) => {
-    e.preventDefault();
-    if (!ADMIN_PASSWORD) {
-      setError('Admin password not configured');
-    } else if (password === ADMIN_PASSWORD) {
-      localStorage.setItem('elmar_admin_auth', 'true');
-      setIsAuthenticated(true);
-      setError('');
-      fetchPosts();
-    } else {
-      setError('Invalid password');
-    }
-  };
-
-  const handleDelete = async (slug) => {
-    if (!confirm(`Are you sure you want to delete "${slug}"?`)) {
-      return;
-    }
-
-    setDeleting(slug);
-    try {
-      const response = await fetch(`/api/posts/${slug}`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        // Remove from local state
-        setPosts(posts.filter(p => p.slug !== slug));
-        
-        // Also remove from localStorage
-        const stored = localStorage.getItem('elmar_blog_posts');
-        if (stored) {
-          const localPosts = JSON.parse(stored).filter(p => p.slug !== slug);
-          localStorage.setItem('elmar_blog_posts', JSON.stringify(localPosts));
-        }
-      } else {
-        alert('Failed to delete post');
-      }
-    } catch (err) {
-      console.error('Error deleting post:', err);
-      alert('Failed to delete post');
-    } finally {
-      setDeleting(null);
-    }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('elmar_admin_auth');
-    setIsAuthenticated(false);
-    setPassword('');
-  };
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-gray-800 flex items-center justify-center p-4">
-        <div className="bg-gray-700 p-8 rounded-lg max-w-md w-full">
-          <h1 className="text-2xl font-bold text-white mb-6 text-center">Admin Login</h1>
-          <form onSubmit={handleLogin}>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-              className="w-full px-4 py-3 rounded bg-gray-600 text-white border border-gray-500 mb-4"
-            />
-            {error && <p className="text-red-400 mb-4">{error}</p>}
-            <button
-              type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded"
-            >
-              Login
-            </button>
-          </form>
-          <Link href="/admin/security" className="block text-center text-blue-300 mt-4 hover:text-white">Contact security dashboard</Link>
-          <Link href="/" className="block text-center text-gray-400 mt-4 hover:text-white">
-            ← Back to Home
-          </Link>
-        </div>
-      </div>
-    );
+const blank=()=>({slug:'',title:'',excerpt:'',category:'Fitness Basics',date:new Date().toISOString().slice(0,10),content:'',status:'draft'});
+const fields=[['Incident ID','id'],['Request ID','requestId'],['Source IP','ip'],['Country','country'],['Region','region'],['City','city'],['Time zone','timezone'],['Browser / OS','userAgent'],['Platform','platform'],['Mobile','mobile'],['Language','language'],['Referring origin','referrerOrigin'],['Fetch site','fetchSite']];
+const input='w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white';
+const button='rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-50';
+async function api(path,opts={}) {
+  const r=await fetch(path,{...opts,cache:'no-store'});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'Request failed');
+  return data;
+}
+export default function AdminPage(){
+  const [auth,setAuth]=useState(null),[username,setUsername]=useState('admin'),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [tab,setTab]=useState('security'),[events,setEvents]=useState([]),[posts,setPosts]=useState([]),[storageError,setStorageError]=useState(''),[loading,setLoading]=useState(false);
+  const [search,setSearch]=useState(''),[post,setPost]=useState(null),[editing,setEditing]=useState(false),[preview,setPreview]=useState(false),[notice,setNotice]=useState('');
+  useEffect(()=>{
+    const url=new URL(window.location.href);setTab(url.searchParams.get('tab')==='content'?'content':'security');
+    api('/api/admin/session').then(data=>{setAuth(data.authenticated);if(!data.configured)setError('Admin password is not configured or is shorter than 20 characters.');}).catch(()=>{setAuth(false);setError('Could not verify admin session.');});
+  },[]);
+  async function refresh(){
+    setLoading(true);setStorageError('');
+    try{
+      if(tab==='security'){const data=await api('/api/admin/security');setEvents(data.events);}
+      else {const data=await api('/api/admin/posts');setPosts(data.posts);const edit=new URL(window.location.href).searchParams.get('edit');if(edit){const selected=data.posts.find(p=>p.slug===edit);if(selected){setPost({...selected});setEditing(true);}window.history.replaceState(null,'','/admin?tab=content');}}
+    }catch(e){setStorageError(e.message);if(tab==='security')setEvents([]);else setPosts([]);}
+    finally{setLoading(false);}
   }
-
-  return (
-    <div className="min-h-screen bg-gray-800 p-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-white">Blog Admin</h1>
-          <button
-            onClick={handleLogout}
-            className="text-gray-400 hover:text-white"
-          >
-            Logout
-          </button>
-        </div>
-
-        {/* Actions */}
-        <Link href="/admin/security" className="inline-block text-blue-300 mb-4 hover:text-white">Contact security dashboard</Link>
-        <div className="flex gap-4 mb-8">
-          <Link 
-            href="/admin/editor" 
-            className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded"
-          >
-            + New Post
-          </Link>
-          <button 
-            onClick={fetchPosts}
-            className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-6 rounded"
-            disabled={loading}
-          >
-            {loading ? 'Loading...' : 'Refresh Posts'}
-          </button>
-        </div>
-
-        {/* Posts List */}
-        <div className="bg-gray-700 rounded-lg p-6">
-          <h2 className="text-xl font-semibold text-white mb-4">Your Posts</h2>
-          
-          {loading ? (
-            <p className="text-gray-400">Loading posts...</p>
-          ) : posts.length === 0 ? (
-            <div className="text-center py-8">
-              <p className="text-gray-400 mb-4">No custom posts yet.</p>
-              <p className="text-gray-500 text-sm">
-                Click "+ New Post" to create your first post. Default posts are not shown here.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {posts.map((post) => (
-                <div 
-                  key={post.slug}
-                  className="flex items-center justify-between bg-gray-600 p-4 rounded-lg"
-                >
-                  <div className="flex-1">
-                    <h3 className="text-white font-semibold">{post.title}</h3>
-                    <p className="text-gray-400 text-sm">
-                      {post.category} • {post.date} • /blog/{post.slug}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Link
-                      href={`/admin/editor?edit=${post.slug}`}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-4 rounded"
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(post.slug)}
-                      disabled={deleting === post.slug}
-                      className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2 px-4 rounded disabled:opacity-50"
-                    >
-                      {deleting === post.slug ? 'Deleting...' : 'Delete'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="bg-gray-700 p-6 rounded-lg mt-6">
-          <p className="text-gray-300">
-            Manage your blog posts here. Posts are saved to Vercel KV (Redis) when available, 
-            with localStorage as fallback for local development.
-          </p>
-        </div>
-
-        <Link href="/" className="block text-gray-400 mt-8 hover:text-white">
-          ← Back to Home
-        </Link>
-      </div>
-    </div>
-  );
+  useEffect(()=>{if(auth)refresh();},[auth,tab]);
+  async function login(e){e.preventDefault();setBusy(true);setError('');try{await api('/api/admin/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});setPassword('');setAuth(true);}catch(e){setError(e.message);}finally{setBusy(false);}}
+  async function logout(){try{await api('/api/admin/session',{method:'DELETE'});setAuth(false);setEvents([]);setPosts([]);setPost(null);setError('');}catch(e){setError('Sign-out failed. Retry.');}}
+  function choose(value){setTab(value);setPost(null);setNotice('');setSearch('');window.history.replaceState(null,'','/admin?tab='+value);}
+  function edit(p){setPost({...p});setEditing(true);setPreview(false);setNotice('');}
+  function create(){setPost(blank());setEditing(false);setPreview(false);setNotice('');}
+  async function save(status){if(!post||busy)return;setBusy(true);setNotice('');setError('');try{
+    const slug=editing?post.slug:(post.slug||post.title.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));
+    const {post:stored}=await api('/api/admin/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({post:{...post,slug,status},editing})});
+    setPost(stored);setEditing(true);setNotice(status==='published'?'Published successfully.':status==='archived'?'Archived successfully.':'Draft saved to the server.');await refresh();
+  }catch(e){setError(e.message);}finally{setBusy(false);}}
+  if(auth===null)return <main className="min-h-screen bg-slate-950 text-white p-12">Checking session…</main>;
+  if(!auth)return <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-4 py-16"><form onSubmit={login} className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 space-y-5"><p className="text-sm text-blue-300">El Mar Fitness</p><h1 className="text-3xl font-bold">Admin sign in</h1><label className="block text-sm">Username<input autoComplete="username" required value={username} onChange={e=>setUsername(e.target.value)} className={input}/></label><label className="block text-sm">Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className={input}/></label>{error&&<p role="alert" className="text-rose-300">{error}</p>}<button className={button+' w-full'} disabled={busy}>{busy?'Signing in…':'Sign in'}</button><Link href="/" className="text-sm text-slate-400">Return to website</Link></form></main>;
+  const visibleEvents=events.filter(e=>[e.id,e.ip,e.city,e.region,e.country,e.outcome,e.userAgent].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase())));
+  const visiblePosts=posts.filter(p=>[p.title,p.slug,p.status,p.category].some(v=>String(v||'').toLowerCase().includes(search.toLowerCase())));
+  return <main className="min-h-screen bg-slate-950 text-white px-4 py-10"><section className="max-w-6xl mx-auto space-y-6">
+    <header className="flex items-center justify-between gap-4"><div><p className="text-sm text-slate-400">El Mar Fitness</p><h1 className="text-3xl font-bold">Administration</h1></div><button onClick={logout} className="rounded-lg px-4 py-2 border border-slate-700">Sign out</button></header>
+    <nav className="flex gap-2 border-b border-slate-800 pb-3"><button className={tab==='security'?button:'px-4 py-2 text-slate-300'} onClick={()=>choose('security')}>Security events</button><button className={tab==='content'?button:'px-4 py-2 text-slate-300'} onClick={()=>choose('content')}>Content & blog</button></nav>
+    {error&&<p role="alert" className="bg-rose-950 text-rose-200 p-3 rounded-lg">{error}</p>}
+    {storageError&&<div role="alert" className="border border-amber-800 bg-amber-950 p-4 rounded-xl"><p className="font-semibold text-amber-200">{storageError}</p><p className="text-sm text-amber-100 mt-1">{tab==='security'?'Contact metadata continues to go to Vercel runtime logs.':'Publishing is disabled until durable storage is available.'}</p></div>}
+    <div className="flex items-center gap-3 flex-wrap"><input className={input+' max-w-md'} aria-label="Search" placeholder={tab==='security'?'Search IP, location, outcome or incident ID':'Search posts, categories or status'} value={search} onChange={e=>setSearch(e.target.value)}/><button className="rounded-lg border border-slate-700 px-4 py-2" onClick={refresh} disabled={loading}>{loading?'Refreshing…':'Refresh'}</button>{tab==='content'&&<button className={button} disabled={!!storageError||loading} onClick={create}>New post</button>}</div>
+    {tab==='security'?<><div className="grid sm:grid-cols-3 gap-3">{[['Recent events',events.length],['Delivered',events.filter(e=>e.outcome==='delivered').length],['Other outcomes',events.filter(e=>e.outcome!=='delivered').length]].map(([label,n])=><div key={label} className="p-4 bg-slate-900 border border-slate-800 rounded-xl"><p className="text-sm text-slate-400">{label}</p><p className="text-3xl font-semibold mt-1">{storageError?'—':n}</p></div>)}</div><p className="text-sm text-slate-400">Latest 100 events, up to 30 days. IP location is approximate. Message contents remain in your contact emails.</p><section className="space-y-3">{visibleEvents.map(e=><details key={e.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4"><summary className="cursor-pointer flex flex-wrap gap-3 text-sm"><span className="font-medium">{e.ip||'Unknown IP'}</span><span>{[e.city,e.region,e.country].filter(Boolean).join(', ')||'Unknown location'}</span><span className="text-slate-400">{e.timestamp}</span><span className="text-blue-300">{e.outcome}</span></summary><dl className="grid sm:grid-cols-2 gap-3 pt-4">{fields.map(([label,key])=><div key={key}><dt className="text-xs text-slate-400">{label}</dt><dd className="break-words">{e[key]||'—'}</dd></div>)}</dl></details>)}{!loading&&!storageError&&!visibleEvents.length&&<p className="text-slate-400 py-8">No matching security events.</p>}</section></>:<><section className="space-y-3">{visiblePosts.map(p=><div key={p.slug} className="rounded-xl border border-slate-800 bg-slate-900 p-4 flex items-center gap-4 justify-between flex-wrap"><div><h2 className="font-semibold">{p.title}</h2><p className="text-sm text-slate-400">{p.category} · {p.date} · {p.status}</p></div><div className="flex items-center gap-3">{p.status==='published'&&<Link href={'/blog/'+p.slug} className="text-blue-300" target="_blank">View</Link>}<button className={button} onClick={()=>edit(p)}>Edit</button></div></div>)}{!loading&&!storageError&&!visiblePosts.length&&<p className="text-slate-400">No posts found.</p>}</section>
+    {post&&<section className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-5"><div className="flex justify-between items-center"><h2 className="text-xl font-semibold">{editing?'Edit post':'New post'}</h2><button onClick={()=>setPreview(!preview)} className="text-blue-300">{preview?'Edit fields':'Preview'}</button></div>{notice&&<p role="status" className="text-green-300">{notice}</p>}{preview?<article className="space-y-4"><h3 className="text-3xl font-bold">{post.title}</h3><p className="text-slate-300">{post.excerpt}</p><div className="whitespace-pre-wrap leading-7">{post.content}</div></article>:<><label className="block text-sm">Title<input className={input} value={post.title} maxLength={180} onChange={e=>setPost({...post,title:e.target.value})}/></label><label className="block text-sm">URL slug<input className={input} value={post.slug} disabled={editing} placeholder="Generated from title if blank" onChange={e=>setPost({...post,slug:e.target.value})}/></label><label className="block text-sm">Excerpt<textarea className={input} rows={3} maxLength={500} value={post.excerpt} onChange={e=>setPost({...post,excerpt:e.target.value})}/></label><div className="grid sm:grid-cols-2 gap-3"><label className="text-sm">Category<select className={input} value={post.category} onChange={e=>setPost({...post,category:e.target.value})}>{['Fitness Basics','Training Tips','Education','Nutrition'].map(c=><option key={c}>{c}</option>)}</select></label><label className="text-sm">Date<input type="date" className={input} value={post.date} onChange={e=>setPost({...post,date:e.target.value})}/></label></div><label className="block text-sm">Content (Markdown-style text)<textarea className={input+' font-mono'} rows={14} maxLength={30000} value={post.content} onChange={e=>setPost({...post,content:e.target.value})}/></label></>}<div className="flex flex-wrap gap-3"><button disabled={busy} className="rounded-lg border border-slate-600 px-4 py-2" onClick={()=>save('draft')}>Save draft</button><button disabled={busy} className={button} onClick={()=>save('published')}>Publish</button>{editing&&<button disabled={busy} className="rounded-lg border border-rose-900 text-rose-300 px-4 py-2" onClick={()=>{if(confirm('Archive this post and remove it from the public blog?'))save('archived');}}>Archive</button>}<button className="text-slate-400 px-2" onClick={()=>setPost(null)}>Close editor</button></div></section>}</>}
+  </section></main>;
 }
