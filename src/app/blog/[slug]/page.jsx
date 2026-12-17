@@ -21,43 +21,10 @@ const BlogPost = ({ params }) => {
         const posts = await response.json();
         const found = posts.find((p) => p.slug === params.slug);
         
-        if (found) {
-          setPost(found);
-        } else {
-          // Fallback to localStorage
-          if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('elmar_blog_posts');
-            if (stored) {
-              const localPosts = JSON.parse(stored);
-              const localFound = localPosts.find((p) => p.slug === params.slug);
-              if (localFound) {
-                setPost(localFound);
-                return;
-              }
-            }
-          }
-          setPost(null);
-        }
+        setPost(found || null);
       } catch (err) {
-        console.error('Error fetching post:', err);
-        setError(err.message);
-        
-        // Final fallback to localStorage
-        if (typeof window !== 'undefined') {
-          const stored = localStorage.getItem('elmar_blog_posts');
-          if (stored) {
-            try {
-              const localPosts = JSON.parse(stored);
-              const localFound = localPosts.find((p) => p.slug === params.slug);
-              if (localFound) {
-                setPost(localFound);
-                setError(null);
-              }
-            } catch (e) {
-              console.error('Error parsing localStorage:', e);
-            }
-          }
-        }
+        setError('Unable to load article');
+        setPost(null);
       } finally {
         setLoading(false);
       }
@@ -145,16 +112,14 @@ const BlogPost = ({ params }) => {
       return <p key={index} className="post-check">{trimmed}</p>;
     }
     
-    // Handle links
-    const withLinks = trimmed.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" class="post-link">$1</a>');
-    
-    return (
-      <p 
-        key={index} 
-        className="post-paragraph"
-        dangerouslySetInnerHTML={{ __html: withLinks }}
-      />
-    );
+    const parts = trimmed.split(/(\[[^\]]+\]\([^)]+\))/g);
+    return <p key={index} className="post-paragraph">{parts.map((part,i)=>{
+      const match=part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if(!match)return part;
+      const href=match[2];
+      if(!/^https?:\/\//i.test(href)&&!/^\/(?!\/)/.test(href))return match[1];
+      return <a key={i} href={href} className="post-link" rel="noopener noreferrer">{match[1]}</a>;
+    })}</p>;
   });
 
   return (
