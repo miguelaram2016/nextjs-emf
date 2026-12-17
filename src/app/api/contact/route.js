@@ -9,6 +9,9 @@ export async function POST(request) {
   const h = request.headers;
   const read = (key, max = 256) => (h.get(key) || '').slice(0, max);
   const forwarded = process.env.VERCEL ? read('x-vercel-forwarded-for').split(',')[0].trim() : '';
+  const referrerOrigin = (() => {
+    try { return new URL(read('referer', 2048)).origin; } catch { return null; }
+  })();
   const audit = {
     id, timestamp: new Date().toISOString(),
     ip: isIP(forwarded) ? forwarded : null,
@@ -17,6 +20,13 @@ export async function POST(request) {
     city: read('x-vercel-ip-city'),
     userAgent: read('user-agent', 512),
     requestId: read('x-vercel-id'),
+    timezone: read('x-vercel-ip-timezone'),
+    language: read('accept-language'),
+    browserHints: read('sec-ch-ua'),
+    platform: read('sec-ch-ua-platform'),
+    mobile: read('sec-ch-ua-mobile'),
+    referrerOrigin,
+    fetchSite: read('sec-fetch-site'),
   };
   const log = (outcome) => console.info(JSON.stringify({ event: 'contact_submission', ...audit, outcome }));
   const reply = (status, error) => NextResponse.json({ id, ...(error ? { error } : { ok: true }) }, { status });
