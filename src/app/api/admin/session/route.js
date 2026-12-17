@@ -6,7 +6,7 @@ const json=(body,status=200)=>NextResponse.json(body,{status,headers:noStore});
 export async function GET(request) { return json({authenticated:authenticated(request),configured:configured()}); }
 export async function POST(request) {
   if (!sameOrigin(request)) return json({error:'Forbidden'},403);
-  if (!configured()) return json({error:'Admin password is not configured or is shorter than 20 characters.'},503);
+  if (!configured()) return json({error:'Admin password is not configured or is shorter than 12 characters.'},503);
   try {
     if (!request.headers.get('content-type')?.startsWith('application/json')) return json({error:'Invalid request'},415);
     const raw=await request.text();
