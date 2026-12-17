@@ -4,7 +4,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 export const COOKIE = '__Host-elmar-admin';
 export const SESSION_SECONDS = 8 * 60 * 60;
 const password = () => process.env.CONTACT_SECURITY_ADMIN_PASSWORD;
-export const configured = () => typeof password() === 'string' && password().length >= 20;
+export const configured = () => typeof password() === 'string' && password().length >= 12;
 const digest = value => createHash('sha256').update(value).digest();
 const equal = (a,b) => timingSafeEqual(digest(a), digest(b));
 const signature = value => createHmac('sha256', password()).update('elmar-admin-v1:' + value).digest('base64url');
