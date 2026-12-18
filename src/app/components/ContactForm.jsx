@@ -109,7 +109,7 @@ const ContactForm = () => {
           value={form.message}
           onChange={handleChange}
         />
-        <p className="text-sm text-gray-400">Your message and limited request metadata are stored privately for contact follow-up and abuse prevention. Please do not include passwords, payment details, or sensitive health information.</p>
+        <p className="text-sm text-gray-400">Your message and limited request metadata are stored privately for up to 30 days for contact follow-up and abuse prevention. Please do not include passwords, payment details, or sensitive health information.</p>
         <Button
           type="submit"
           variant="contained"
