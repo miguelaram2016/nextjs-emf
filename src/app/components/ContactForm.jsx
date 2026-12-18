@@ -33,7 +33,7 @@ const ContactForm = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(22000),
       });
       if (!response.ok) throw new Error('Submission failed');
 
@@ -42,13 +42,13 @@ const ContactForm = () => {
       setStatus('success');
       setForm({ name: "", email: "", message: "" });
       setTimeout(() => setStatus(null), 5000);
-      alert('Email sent successfully!');
+      
       
     } catch (error) {
       console.error('Contact form error:', error);
       setLoading(false);
       setStatus('error');
-      alert('Email failed: ' + error.message);
+      
       setTimeout(() => setStatus(null), 10000);
     }
   };
@@ -109,6 +109,7 @@ const ContactForm = () => {
           value={form.message}
           onChange={handleChange}
         />
+        <p className="text-sm text-gray-400">Your message and limited request metadata are stored privately for contact follow-up and abuse prevention. Please do not include passwords, payment details, or sensitive health information.</p>
         <Button
           type="submit"
           variant="contained"
