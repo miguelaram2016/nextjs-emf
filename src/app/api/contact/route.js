@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { recordContactEvent } from '../../../lib/contactSecurityStore';
+import { contactTime, contactLocation, contactDevice } from '../../../lib/contactPresentation';
 
 export const runtime = 'nodejs';
 
@@ -29,13 +30,24 @@ export async function POST(request) {
     referrerOrigin,
     fetchSite: read('sec-fetch-site'),
   };
+  let submission = null;
+  let saved = false;
   const log = async (outcome) => {
     const event = { event: 'contact_submission', ...audit, outcome };
     console.info(JSON.stringify(event));
-    try { await recordContactEvent(event); }
+    try {
+      // Keep message content out of runtime logs; persist it only in private admin storage.
+      const persisted = await recordContactEvent(submission ? { ...event, submission } : event);
+      saved = saved || persisted;
+    }
     catch { console.warn(JSON.stringify({ event: 'contact_security_store_failed', id })); }
   };
   const reply = (status, error) => NextResponse.json({ id, ...(error ? { error } : { ok: true }) }, { status });
+  const deliveryFailure = async () => {
+    await log('delivery_failed');
+    // A persisted message is received even if the notification provider fails.
+    return saved ? reply(202) : reply(502, 'Delivery failed');
+  };
   try {
     if (!['https://elmarfitness.com', 'https://www.elmarfitness.com', new URL(request.url).origin].includes(h.get('origin'))) {
       await log('origin_rejected'); return reply(403, 'Forbidden');
@@ -64,8 +76,10 @@ export async function POST(request) {
         typeof message !== 'string' || !message.trim() || message.length > 5000) {
       await log('validation_rejected'); return reply(400, 'Invalid submission');
     }
+    submission = { name: name.trim(), email: email.trim(), message: message.trim() };
     await log('accepted');
-    const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    let response;
+    try { response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(10000),
@@ -74,13 +88,22 @@ export async function POST(request) {
         user_id: 'ty1KsE0WLO3qwvsZy',
         ...(process.env.EMAILJS_PRIVATE_KEY ? { accessToken: process.env.EMAILJS_PRIVATE_KEY } : {}),
         template_params: {
-          from_name: name.trim(), from_email: email.trim(),
+          name: submission.name, email: submission.email,
+          from_name: submission.name, from_email: submission.email,
+          reply_to: submission.email,
           to_name: 'Miguel Ramirez', to_email: 'mramirez@elmarfitness.com',
-          message: message.trim() + '\n\nSender email: ' + email.trim() + '\n\nSubmission security metadata:\n' + JSON.stringify(audit, null, 2),
+          message: [
+            'CONTACT MESSAGE', 'Name: ' + submission.name, 'Email: ' + submission.email, '', submission.message,
+            '', 'SECURITY DETAILS', 'Received: ' + contactTime(audit.timestamp),
+            'Source IP: ' + (audit.ip || 'Unknown'), 'Approximate IP location: ' + contactLocation(audit),
+            'Device: ' + contactDevice(audit), 'Language: ' + (audit.language || 'Unknown'),
+            'Incident ID: ' + id, 'Request ID: ' + (audit.requestId || 'Unknown'),
+            'More technical details: https://elmarfitness.com/admin?tab=security',
+          ].join('\n'),
         },
       }),
-    });
-    if (!response.ok) { await log('delivery_failed'); return reply(502, 'Delivery failed'); }
+    }); } catch { return deliveryFailure(); }
+    if (!response.ok) return deliveryFailure();
     await log('delivered'); return reply(200);
   } catch {
     await log('error'); return reply(500, 'Unable to submit');
