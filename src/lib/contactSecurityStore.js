@@ -2,6 +2,7 @@ import 'server-only';
 
 const PREFIX = 'elmar:contact-security:v1:';
 const INDEX = PREFIX + 'index';
+const INBOX = PREFIX + 'inbox';
 const TTL = 30 * 24 * 60 * 60;
 
 function config() {
@@ -41,12 +42,18 @@ export async function recordContactEvent(event) {
     ['ZREMRANGEBYSCORE', INDEX, '-inf', Date.now() - TTL * 1000],
     ['ZREMRANGEBYRANK', INDEX, 0, -1001],
     ['EXPIRE', INDEX, TTL],
+    ...(event.submission ? [
+      ['ZADD', INBOX, time, key],
+      ['ZREMRANGEBYSCORE', INBOX, '-inf', Date.now() - TTL * 1000],
+      ['ZREMRANGEBYRANK', INBOX, 0, -1001],
+      ['EXPIRE', INBOX, TTL],
+    ] : []),
   ]);
   return true;
 }
 
-export async function recentContactEvents() {
-  const [keys] = await commands([['ZREVRANGE', INDEX, 0, 99]]);
+export async function recentContactEvents(inbox = false) {
+  const [keys] = await commands([['ZREVRANGE', inbox ? INBOX : INDEX, 0, 99]]);
   if (!Array.isArray(keys) || !keys.length) return [];
   const [items] = await commands([['MGET', ...keys.filter(k => typeof k === 'string' && k.startsWith(PREFIX))]]);
   return (items || []).flatMap(item => {
