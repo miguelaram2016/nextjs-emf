@@ -8,6 +8,7 @@ export async function GET(request) {
   if (!authenticated(request)) return json({error:'Unauthorized'},401);
   try {
     if (!(await redisConfigured())) return json({error:'Persistent security storage has not been connected.'},503);
-    return json({events:await recentContactEvents()});
+    const inbox = new URL(request.url).searchParams.get('view') === 'inbox';
+    return json({events:await recentContactEvents(inbox)});
   } catch { return json({error:'Security storage unavailable.'},503); }
 }
