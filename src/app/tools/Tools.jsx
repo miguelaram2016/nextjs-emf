@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { MaxSingle, OneRepMaxCalc } from './workoutUtils';
 import SquatFreeBody  from './SquatFreeBody';
 import { MacronutrientCalc, BMICalculator, TDEECalc, HealthyTips } from './nutritionUtils/';
-import SearchExercises from './trainingUtils/SearchExercises';
 import CreateExercise from './trainingUtils/CreateExercise';
 import TrainingPrograms from './TrainingPrograms';
 import { DumbbellIcon, FlameIcon, SearchIcon, PencilIcon, ClipboardIcon, ZapIcon, BarChartIcon, SaladIcon, CalculatorIcon } from '../components/Icons';
@@ -13,7 +12,7 @@ import './Tools.css';
 const trainingTools = [
   { id: 'OneRepMaxCalc', title: '1RM Calculator', description: 'Estimate your one rep max from submaximal loads.', icon: CalculatorIcon },
   { id: 'MaxSingle', title: 'Max Single Protocol', description: 'Warm-up protocol for testing your 1RM safely.', icon: FlameIcon },
-  { id: 'SearchExercises', title: 'Exercise Search', description: 'Search a database of exercises with descriptions and videos.', icon: SearchIcon },
+  { id: 'SearchExercises', title: 'Exercise Library', description: 'Explore 697 exercises by muscle, equipment, movement and difficulty.', icon: SearchIcon, link: '/tools/exercises' },
   { id: 'CreateExercise', title: 'Create Exercise', description: 'Build custom exercises for your workouts.', icon: PencilIcon },
   { id: 'TrainingPrograms', title: 'Training Programs', description: 'Browse pre-built training programs.', icon: ClipboardIcon },
 ];
@@ -35,8 +34,6 @@ const Tools = () => {
         return <OneRepMaxCalc />;
       case 'SquatFreeBody':
         return <SquatFreeBody />;
-      case 'SearchExercises':
-        return <SearchExercises />;
       case 'CreateExercise':
         return <CreateExercise />;
       case 'TrainingPrograms':
