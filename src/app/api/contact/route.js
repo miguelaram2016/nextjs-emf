@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { isIP } from 'node:net';
+import { contactNetworkMetadata, httpOrigin } from '../../../lib/contactNetwork.mjs';
 import { recordContactEvent } from '../../../lib/contactSecurityStore';
 import { contactTime, contactLocation, contactDevice } from '../../../lib/contactPresentation';
 
@@ -9,14 +9,13 @@ export const runtime = 'nodejs';
 export async function POST(request) {
   const id = randomUUID();
   const h = request.headers;
-  const read = (key, max = 256) => (h.get(key) || '').slice(0, max);
-  const forwarded = process.env.VERCEL ? read('x-vercel-forwarded-for').split(',')[0].trim() : '';
-  const referrerOrigin = (() => {
-    try { return new URL(read('referer', 2048)).origin; } catch { return null; }
-  })();
+  const read = (key, max = 256) => (h.get(key) || '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, max);
   const audit = {
     id, timestamp: new Date().toISOString(),
-    ip: isIP(forwarded) ? forwarded : null,
+    ...contactNetworkMetadata(h),
+    method: request.method,
+    requestPath: '/api/contact',
+    requestOrigin: httpOrigin(h.get('origin')),
     country: read('x-vercel-ip-country'),
     region: read('x-vercel-ip-country-region'),
     city: read('x-vercel-ip-city'),
@@ -27,7 +26,7 @@ export async function POST(request) {
     browserHints: read('sec-ch-ua'),
     platform: read('sec-ch-ua-platform'),
     mobile: read('sec-ch-ua-mobile'),
-    referrerOrigin,
+    referrerOrigin: httpOrigin(h.get('referer')),
     fetchSite: read('sec-fetch-site'),
   };
   let submission = null;
@@ -95,7 +94,7 @@ export async function POST(request) {
           message: [
             'CONTACT MESSAGE', 'Name: ' + submission.name, 'Email: ' + submission.email, '', submission.message,
             '', 'SECURITY DETAILS', 'Received: ' + contactTime(audit.timestamp),
-            'Source IP: ' + (audit.ip || 'Unknown'), 'Approximate IP location: ' + contactLocation(audit),
+            'Vercel-observed IP (may be a proxy): ' + (audit.ip || 'Unknown'), 'Approximate IP location: ' + contactLocation(audit),
             'Device: ' + contactDevice(audit), 'Language: ' + (audit.language || 'Unknown'),
             'Incident ID: ' + id, 'Request ID: ' + (audit.requestId || 'Unknown'),
             'More technical details: https://elmarfitness.com/admin?tab=security',
